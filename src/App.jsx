@@ -229,6 +229,7 @@ function CheckNote({ check }) {
 export default function App() {
   const [master, setMaster] = useState(null);
   const [trans, setTrans] = useState(null);
+  const [client, setClient] = useState(() => localStorage.getItem("audittds:client") || "");
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
@@ -242,7 +243,7 @@ export default function App() {
     const ping = () => fetch(`${API}/api/health`).then((r) => setOnline(r.status < 500 || r.status === 503))
       .catch(() => setOnline(false));
     ping();
-    const t = setInterval(ping, 15000);
+    const t = setInterval(ping, 60000);
     return () => clearInterval(t);
   }, []);
 
@@ -255,7 +256,6 @@ export default function App() {
 
   useEffect(() => {
     try { data ? sessionStorage.setItem(STORE, JSON.stringify(data)) : sessionStorage.removeItem(STORE); } catch { /* too big */ }
-    document.title = data ? `Audit TDS · ${dmy(data.period.from)} – ${dmy(data.period.to)}` : "Audit TDS";
   }, [data]);
 
   const choose = (setter) => (f) => {
@@ -271,6 +271,7 @@ export default function App() {
       const fd = new FormData();
       fd.append("master", master);
       fd.append("transactions", trans);
+      if (client.trim()) fd.append("client", client.trim());
       const res = await fetch(`${API}/api/analyse`, { method: "POST", body: fd });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof j.detail === "string" ? j.detail
@@ -296,7 +297,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><span className="logo">₹</span> Audit TDS</div>
+        <div className="brand"><img className="logo" src="/favicon.svg" alt="" /> Audit TDS</div>
         <div className="top-right">
           <div className={`status ${online === false ? "off" : online ? "on" : ""}`}>
             <span className="dot" /> {online === false ? "Backend offline" : online ? "Backend connected" : "Connecting…"}
@@ -311,6 +312,11 @@ export default function App() {
             <h1>TDS working from Tally</h1>
             <p className="lead">Upload the Tally <b>Master</b> and <b>Transactions</b> JSON exports. Every bill is checked against
               the FY 2025-26 TDS rules — section, threshold and rate — and compared with what was deducted in Tally.</p>
+            <label className="client">
+              <span>Client name <em>optional · used for the Excel file name</em></span>
+              <input type="text" placeholder="e.g. ABC Private Limited" value={client} disabled={busy} maxLength={80}
+                     onChange={(e) => { setClient(e.target.value); localStorage.setItem("audittds:client", e.target.value); }} />
+            </label>
             <div className="drops">
               <DropBox step="1" label="Master.json" hint="Ledger masters export" file={master}
                        onFile={choose(setMaster)} onClear={() => setMaster(null)} disabled={busy} />
